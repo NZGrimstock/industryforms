@@ -1,11 +1,20 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { Wrench, Eye, EyeOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/browser'
 import { AddressAutocomplete } from '@/components/ui/address-autocomplete'
 import { isPasswordValid, PASSWORD_POLICY_MESSAGE } from '@/lib/password'
 import { MobileAppNudge } from '@/components/mobile-app-nudge'
+import { TURNSTILE_SITE_KEY, SIGNUP_ACTION } from '@/lib/turnstile-public'
+
+type TurnstileApi = {
+  render: (el: HTMLElement, opts: Record<string, unknown>) => string
+  reset: (id: string) => void
+  remove: (id: string) => void
+}
+declare global { interface Window { turnstile?: TurnstileApi } }
+const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
 export default function SignupPage() {
   const [loading, setLoading] = useState(false)
@@ -22,6 +31,46 @@ export default function SignupPage() {
   const [agreed, setAgreed] = useState(false)
   // Honeypot — hidden from people, bots fill it. See lib/signup-guard.ts.
   const [website, setWebsite] = useState('')
+  // Cloudflare Turnstile — rendered explicitly so the single-use token can be reset after a failed submit.
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const turnstileEl = useRef<HTMLDivElement>(null)
+  const turnstileId = useRef<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    function mount() {
+      if (cancelled || !turnstileEl.current || !window.turnstile || turnstileId.current) return
+      turnstileId.current = window.turnstile.render(turnstileEl.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: SIGNUP_ACTION,
+        callback: (t: string) => setTurnstileToken(t),
+        'expired-callback': () => setTurnstileToken(''),
+        'error-callback': () => setTurnstileToken(''),
+      })
+    }
+    if (window.turnstile) mount()
+    else {
+      let script = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SRC}"]`)
+      if (!script) {
+        script = document.createElement('script')
+        script.src = TURNSTILE_SRC
+        script.async = true
+        script.defer = true
+        document.head.appendChild(script)
+      }
+      script.addEventListener('load', mount)
+    }
+    return () => {
+      cancelled = true
+      if (turnstileId.current && window.turnstile) window.turnstile.remove(turnstileId.current)
+      turnstileId.current = null
+    }
+  }, [])
+
+  function resetTurnstile() {
+    setTurnstileToken('')
+    if (turnstileId.current && window.turnstile) window.turnstile.reset(turnstileId.current)
+  }
   const [referralCode, setReferralCode] = useState('')
 
   // Prefill from the marketing site's hero email capture form (?email=), or
@@ -80,7 +129,7 @@ export default function SignupPage() {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fullName, email, password, companyName, companyAddress, tradeType, country, phone, acceptedTerms: agreed, referralCode: referralCode.trim() || undefined, website }),
+        body: JSON.stringify({ fullName, email, password, companyName, companyAddress, tradeType, country, phone, acceptedTerms: agreed, referralCode: referralCode.trim() || undefined, website, turnstileToken }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Signup failed')
@@ -92,6 +141,7 @@ export default function SignupPage() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Signup failed')
       setLoading(false)
+      resetTurnstile() // tokens are single-use
     }
   }
 
@@ -189,9 +239,11 @@ export default function SignupPage() {
 
             {error && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg p-3">{error}</p>}
 
+            <div ref={turnstileEl} className="flex min-h-[65px] justify-center" />
+
             <button
               type="submit"
-              disabled={loading || !agreed}
+              disabled={loading || !agreed || !turnstileToken}
               className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold rounded-lg py-2.5 text-sm transition-colors"
             >
               {loading ? 'Creating account…' : 'Create account'}

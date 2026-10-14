@@ -7,6 +7,8 @@ import { CURRENT_TERMS_VERSION } from '@/lib/legal'
 import { sendEmail, welcomeDripEmailHtml } from '@/lib/email'
 import { logEvent } from '@/lib/notify'
 import { signupTextError, BURST_WINDOW_MINUTES, BURST_MAX_SIGNUPS } from '@/lib/signup-guard'
+import { verifyTurnstile } from '@/lib/turnstile'
+import { SIGNUP_ACTION } from '@/lib/turnstile-public'
 
 // Tells the business admin console (admin.industryforms.co.nz) about a new trial signup
 // so sales/support can see and follow up with them well before day 28, when Stripe would
@@ -49,7 +51,7 @@ function emailDomain(addr: string | null | undefined): string | null {
 
 export async function POST(request: Request) {
   try {
-    const { fullName, email, password, companyName, companyAddress, tradeType, country, phone, acceptedTerms, referralCode, website } = await request.json()
+    const { fullName, email, password, companyName, companyAddress, tradeType, country, phone, acceptedTerms, referralCode, website, turnstileToken } = await request.json()
 
     // Honeypot: the web form has a hidden "website" field people never see or fill.
     // Bots fill every field. (The mobile app doesn't send it at all, which is fine.)
@@ -77,6 +79,19 @@ export async function POST(request: Request) {
     // for the 2026-09-30 attack that used that to mail a link to ~155k inboxes.
     const textError = signupTextError(String(fullName), String(companyName))
     if (textError) return NextResponse.json({ error: textError }, { status: 400 })
+
+    // Cloudflare Turnstile — required for every signup. The mobile app can't produce a
+    // token until its next release adds the widget, so it gets a clear way out instead.
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || null
+    const human = await verifyTurnstile(turnstileToken, ip, SIGNUP_ACTION)
+    if (!human.ok) {
+      console.warn(`[signup] turnstile rejected: ${human.reason}`)
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'https://app.industryforms.app'
+      const message = human.reason === 'missing-token'
+        ? `Please update the app, or sign up on the web at ${appUrl}/signup`
+        : 'We couldn’t confirm you’re human — please try again.'
+      return NextResponse.json({ error: message }, { status: 403 })
+    }
 
     const supabase = createServiceClient()
 
