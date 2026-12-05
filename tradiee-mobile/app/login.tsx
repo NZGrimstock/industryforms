@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import {
   View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
+  KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Linking,
 } from 'react-native'
 import { router } from 'expo-router'
 import { supabase } from '@/lib/supabase'
+import { SIGNUP_URL } from './signup'
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('')
@@ -85,7 +86,7 @@ export default function LoginScreen() {
           <Text style={styles.forgotText}>Forgot password?</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => router.push('/signup')} style={styles.signupLink}>
+        <TouchableOpacity onPress={() => Linking.openURL(SIGNUP_URL)} style={styles.signupLink}>
           <Text style={styles.signupLinkText}>No account? <Text style={styles.signupLinkBold}>Create one free</Text></Text>
         </TouchableOpacity>
       </View>
