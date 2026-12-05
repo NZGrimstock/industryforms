@@ -3,12 +3,12 @@ import {
   View, Text, FlatList, TouchableOpacity, StyleSheet,
   ActivityIndicator, RefreshControl, Platform, Share,
 } from 'react-native'
-import { Stack, useLocalSearchParams, router } from 'expo-router'
+import { Stack, useLocalSearchParams, router, Redirect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Icon, type IconName } from '@/lib/icons'
 import { requestNeededAndroidPermissions, useStripeTerminal, type Reader } from '@stripe/stripe-terminal-react-native'
 import { supabase } from '@/lib/supabase'
-import { fetchTerminalPaymentIntent, fetchTerminalLocationId, fetchConnectionToken } from '@/lib/tap-to-pay'
+import { fetchTerminalPaymentIntent, fetchTerminalLocationId, fetchConnectionToken, TAP_TO_PAY_ENABLED } from '@/lib/tap-to-pay'
 
 const API_BASE = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '')
 
@@ -99,7 +99,15 @@ const STATUS_COLOR: Record<string, string> = {
   overdue:        '#ef4444',
 }
 
-export default function PayNowScreen() {
+// iOS has no Tap to Pay for now (see TAP_TO_PAY_ENABLED) — bounce any deep
+// link or push notification that lands here. Wrapper so the inner screen's
+// hooks (including useStripeTerminal) never run on iOS.
+export default function PayNowRoute() {
+  if (!TAP_TO_PAY_ENABLED) return <Redirect href="/(tabs)/home" />
+  return <PayNowScreen />
+}
+
+function PayNowScreen() {
   const { invoiceId: preselectedId } = useLocalSearchParams<{ invoiceId?: string }>()
   const discoveredReaders = useRef<Reader.Type[]>([])
 

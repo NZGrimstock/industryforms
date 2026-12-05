@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@journeyapps/react-native-quick-sqlite": "^2.5.2",
-    "@powersync/react": "^1.10.0",
-    "@powersync/react-native": "^1.35.4",
+    "@op-engineering/op-sqlite": "18.1.4",
+    "@powersync/react": "2.0.0",
+    "@powersync/react-native": "2.1.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@stripe/stripe-terminal-react-native": "^0.0.1-beta.31",
     "@supabase/supabase-js": "^2.108.2",

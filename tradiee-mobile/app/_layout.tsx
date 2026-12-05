@@ -4,16 +4,17 @@ import { useEffect, useRef, useState } from 'react'
 import { Platform } from 'react-native'
 import { Stack, router } from 'expo-router'
 import { PowerSyncContext } from '@powersync/react'
+import type { PowerSyncDatabase } from '@powersync/react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { StatusBar } from 'expo-status-bar'
 import * as Notifications from 'expo-notifications'
 import * as Linking from 'expo-linking'
 import { StripeTerminalProvider, useStripeTerminal } from '@stripe/stripe-terminal-react-native'
-import { db } from '@/lib/powersync/database'
+import { getDb } from '@/lib/powersync/database'
 import { SupabaseConnector } from '@/lib/powersync/connector'
 import { supabase } from '@/lib/supabase'
 import { ProfileProvider } from '@/lib/profile-context'
-import { fetchConnectionToken } from '@/lib/tap-to-pay'
+import { fetchConnectionToken, TAP_TO_PAY_ENABLED } from '@/lib/tap-to-pay'
 import { sendSms } from '@/lib/notify'
 import type { Session } from '@supabase/supabase-js'
 
@@ -72,6 +73,8 @@ function StripeTerminalInitializer({ enabled }: { enabled: boolean }) {
   const { initialize, isInitialized } = useStripeTerminal()
 
   useEffect(() => {
+    // Stripe Terminal ruled out by bisection (2026-08-24) — same crash with
+    // this disabled, so reverted to normal behavior.
     if (!enabled) return
     if (isInitialized) return
     initialize().catch(error => console.warn('[tap-to-pay:init]', error))
@@ -82,8 +85,15 @@ function StripeTerminalInitializer({ enabled }: { enabled: boolean }) {
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [db, setDb] = useState<PowerSyncDatabase | null>(null)
   const notificationListener = useRef<Notifications.EventSubscription | null>(null)
   const responseListener = useRef<Notifications.EventSubscription | null>(null)
+
+  // Deferred past first paint — see lib/powersync/database.ts for why this
+  // can't be a top-level module import on iOS devices.
+  useEffect(() => {
+    setDb(getDb())
+  }, [])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -102,7 +112,7 @@ export default function RootLayout() {
         // and a second user signing in inherits rows their own sync rules would
         // never have sent them. Handled here rather than in the sign-out button
         // so it also covers a revoked or expired session.
-        db.disconnectAndClear().catch(console.error)
+        getDb().disconnectAndClear().catch(console.error)
         router.replace('/login')
       }
     })
@@ -120,7 +130,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!session) return
     const connector = new SupabaseConnector()
-    db.connect(connector).catch(console.error)
+    getDb().connect(connector).catch(console.error)
 
     // Register push token
     if (Platform.OS !== 'web') {
@@ -161,13 +171,13 @@ export default function RootLayout() {
     const linkingSub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url))
 
     return () => {
-      db.disconnect().catch(console.error)
+      getDb().disconnect().catch(console.error)
       responseListener.current?.remove()
       linkingSub.remove()
     }
   }, [session])
 
-  if (session === undefined) return null
+  if (session === undefined || !db) return null
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -175,7 +185,7 @@ export default function RootLayout() {
       <StripeTerminalProvider tokenProvider={terminalTokenProvider} logLevel="none">
         <PowerSyncContext.Provider value={db}>
           {/* Codex build audit marker (2026-07-07): Stripe Terminal provider/init wiring. */}
-          <StripeTerminalInitializer enabled={!!session} />
+          <StripeTerminalInitializer enabled={!!session && TAP_TO_PAY_ENABLED} />
           <StatusBar style="dark" />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="login" />

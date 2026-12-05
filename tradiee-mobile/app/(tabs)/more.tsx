@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Icon, type IconName } from '@/lib/icons'
 import { supabase } from '@/lib/supabase'
-import { TAP_TO_PAY_EDUCATION_KEY } from '@/lib/tap-to-pay'
+import { TAP_TO_PAY_EDUCATION_KEY, TAP_TO_PAY_ENABLED } from '@/lib/tap-to-pay'
 
 
 type MenuItem = {
@@ -64,8 +64,10 @@ export default function MoreScreen() {
     ...(projectsEnabled ? [{ icon: 'folder' as IconName, label: 'Projects', route: '/projects' }] : []),
     ...(profile?.role !== 'staff' ? [{ icon: 'file-text' as IconName, label: 'Quotes', route: '/quotes' }] : []),
     { icon: 'credit-card', label: 'Invoices',     route: '/invoices' },
-    { icon: 'zap',         label: 'Tap to Pay',   onPress: openTapToPay },
-    { icon: 'help-circle', label: 'Tap to Pay Help', route: '/tap-to-pay-help' },
+    ...(TAP_TO_PAY_ENABLED ? [
+      { icon: 'zap' as IconName,         label: 'Tap to Pay',      onPress: openTapToPay },
+      { icon: 'help-circle' as IconName, label: 'Tap to Pay Help', route: '/tap-to-pay-help' },
+    ] : []),
     { icon: 'clock',       label: 'Time Logs',    route: '/timesheets' },
     { icon: 'map',         label: 'Job Map',      route: '/job-map' },
     { icon: 'check-square',label: 'To-do List',   route: '/todos' },

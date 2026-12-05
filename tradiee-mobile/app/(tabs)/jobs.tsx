@@ -18,6 +18,7 @@ export default function JobsScreen() {
   const [isLoading, setIsLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [scope, setScope] = useState<'mine' | 'all'>('mine')
+  const [unreadJobIds, setUnreadJobIds] = useState<Set<string>>(new Set())
 
   const fetchJobs = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser()
@@ -41,6 +42,27 @@ export default function JobsScreen() {
     }
     const { data } = await q.order('created_at', { ascending: false }).limit(200)
     setJobs(data ?? [])
+
+    // Unread dot: any message on a visible job, from someone else, newer
+    // than this user's last-read mark for that job (or never read at all).
+    // job_thread_reads isn't PowerSync-synced, so both sides of this query
+    // go straight to Supabase rather than the local db.
+    const jobIds = (data ?? []).map(j => j.id)
+    if (jobIds.length > 0) {
+      const [{ data: reads }, { data: msgs }] = await Promise.all([
+        supabase.from('job_thread_reads').select('job_id, last_read_at').eq('profile_id', user.id),
+        supabase.from('job_notes').select('job_id, created_at').eq('kind', 'message').neq('author_id', user.id).in('job_id', jobIds),
+      ])
+      const readMap = new Map((reads ?? []).map(r => [r.job_id, r.last_read_at as string]))
+      const unread = new Set<string>()
+      for (const m of msgs ?? []) {
+        const readAt = readMap.get(m.job_id)
+        if (!readAt || m.created_at > readAt) unread.add(m.job_id)
+      }
+      setUnreadJobIds(unread)
+    } else {
+      setUnreadJobIds(new Set())
+    }
   }, [scope])
 
   useEffect(() => {
@@ -122,7 +144,10 @@ export default function JobsScreen() {
               activeOpacity={0.7}
             >
               <View style={styles.cardHeader}>
-                <Text style={styles.jobNumber}>{job.job_number}</Text>
+                <View style={styles.jobNumberRow}>
+                  {unreadJobIds.has(job.id) && <View style={styles.unreadDot} />}
+                  <Text style={styles.jobNumber}>{job.job_number}</Text>
+                </View>
                 {(() => {
                   const { hex, label } = resolveStatus(statuses, job.status)
                   return (
@@ -157,6 +182,8 @@ const styles = StyleSheet.create({
   scopeTextActive: { color: '#111827', fontWeight: '600' },
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 16, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6, elevation: 2 },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  jobNumberRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#f97316' },
   jobNumber: { fontSize: 12, color: '#6b7280', fontWeight: '600', letterSpacing: 0.5 },
   statusBadge: { borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3 },
   statusText: { fontSize: 11, fontWeight: '600' },

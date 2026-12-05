@@ -1,9 +1,9 @@
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native'
-import { Stack, router, useLocalSearchParams } from 'expo-router'
+import { Stack, router, useLocalSearchParams, Redirect } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Icon, type IconName } from '@/lib/icons'
-import { TAP_TO_PAY_EDUCATION_KEY } from '@/lib/tap-to-pay'
+import { TAP_TO_PAY_EDUCATION_KEY, TAP_TO_PAY_ENABLED } from '@/lib/tap-to-pay'
 
 // Apple Tap to Pay review requirements 4.2/4.3/4.5/4.6/4.7/4.8: merchant
 // education shown once after enabling Tap to Pay, and always available for
@@ -37,7 +37,13 @@ const TOPICS: { icon: IconName; title: string; body: string }[] = [
   },
 ]
 
-export default function TapToPayHelpScreen() {
+// iOS has no Tap to Pay for now (see TAP_TO_PAY_ENABLED).
+export default function TapToPayHelpRoute() {
+  if (!TAP_TO_PAY_ENABLED) return <Redirect href="/(tabs)/home" />
+  return <TapToPayHelpScreen />
+}
+
+function TapToPayHelpScreen() {
   const { next } = useLocalSearchParams<{ next?: string }>()
 
   async function continueOn() {

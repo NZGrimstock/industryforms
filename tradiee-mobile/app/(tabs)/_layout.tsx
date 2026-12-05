@@ -5,7 +5,7 @@ import { Icon, type IconName } from '@/lib/icons'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { supabase } from '@/lib/supabase'
 import { AUTO_CHECKIN_NOTICE_KEY, type AutoCheckinNotice } from '@/lib/location/tracking'
-import { TAP_TO_PAY_SPLASH_KEY } from '@/lib/tap-to-pay'
+import { TAP_TO_PAY_SPLASH_KEY, TAP_TO_PAY_ENABLED } from '@/lib/tap-to-pay'
 
 
 const ACTIVE_JOB_KEY = 'TRADIEE_ACTIVE_JOB'
@@ -251,8 +251,10 @@ export default function TabLayout() {
 
       // Apple Tap to Pay review requirements 3.2/6.2: an in-app "hero" splash
       // must be shown to all eligible users at least once.
-      const splashSeen = await AsyncStorage.getItem(TAP_TO_PAY_SPLASH_KEY)
-      if (!splashSeen) setShowTapToPaySplash(true)
+      if (TAP_TO_PAY_ENABLED) {
+        const splashSeen = await AsyncStorage.getItem(TAP_TO_PAY_SPLASH_KEY)
+        if (!splashSeen) setShowTapToPaySplash(true)
+      }
       const { count } = await supabase
         .from('job_invitations')
         .select('id', { count: 'exact', head: true })
@@ -322,13 +324,15 @@ export default function TabLayout() {
       <Tabs.Screen name="quotes" options={{ href: null }} />
     </Tabs>
     <AutoTimerNotice />
-    <TapToPaySplash
-      visible={showTapToPaySplash}
-      onDismiss={async () => {
-        await AsyncStorage.setItem(TAP_TO_PAY_SPLASH_KEY, '1')
-        setShowTapToPaySplash(false)
-      }}
-    />
+    {TAP_TO_PAY_ENABLED && (
+      <TapToPaySplash
+        visible={showTapToPaySplash}
+        onDismiss={async () => {
+          await AsyncStorage.setItem(TAP_TO_PAY_SPLASH_KEY, '1')
+          setShowTapToPaySplash(false)
+        }}
+      />
+    )}
     </>
   )
 }

@@ -13,7 +13,7 @@ import { supabase } from '@/lib/supabase'
 import { useTimezone, useCanTakePayments } from '@/lib/profile-context'
 import { formatDate as formatDateTz } from '@/lib/datetime'
 import { PriceListDescriptionInput, type PriceListLookupItem } from '@/components/PriceListDescriptionInput'
-import { TAP_TO_PAY_EDUCATION_KEY } from '@/lib/tap-to-pay'
+import { TAP_TO_PAY_EDUCATION_KEY, TAP_TO_PAY_ENABLED } from '@/lib/tap-to-pay'
 
 const STATUS_COLOR: Record<string, string> = {
   draft:          '#6b7280',
@@ -611,6 +611,7 @@ export default function InvoiceDetailScreen() {
           </View>
         ) : (
           <View style={styles.btnRow}>
+            {TAP_TO_PAY_ENABLED && (
             <TouchableOpacity
               style={[styles.tapPayBtn, !canTakePayments && styles.tapPayBtnDisabled]}
               onPress={async () => {
@@ -633,6 +634,7 @@ export default function InvoiceDetailScreen() {
               <Icon name="credit-card" size={16} color="#fff" />
               <Text style={styles.tapPayBtnText}>Tap to Pay</Text>
             </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={styles.manualBtn}
               onPress={openPayment}
@@ -640,7 +642,7 @@ export default function InvoiceDetailScreen() {
               accessibilityRole="button"
               accessibilityLabel="Record a manual payment"
             >
-              <Text style={styles.manualBtnText}>Manual</Text>
+              <Text style={styles.manualBtnText}>{TAP_TO_PAY_ENABLED ? 'Manual' : 'Record payment'}</Text>
             </TouchableOpacity>
           </View>
         )}

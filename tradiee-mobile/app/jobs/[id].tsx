@@ -376,6 +376,34 @@ export default function JobDetailScreen() {
     [id]
   )
 
+  // Marks the thread read the moment the job is opened (clears the jobs-list
+  // unread dot), and again on every subsequent message while the screen
+  // stays open. job_thread_reads is deliberately not PowerSync-synced
+  // (unread badges can require connectivity — see JOB_MESSAGING_SCOPE.md),
+  // so this writes straight to Supabase rather than through the local db.
+  const prevMessageCount = useRef<number | null>(null)
+  const [newMessageBanner, setNewMessageBanner] = useState(false)
+  const messagesY = useRef(0)
+
+  useEffect(() => {
+    if (!userId || !messages) return
+    const count = messages.length
+    if (prevMessageCount.current !== null && count > prevMessageCount.current) {
+      const latest = messages[messages.length - 1]
+      if (latest && latest.author_id !== userId) setNewMessageBanner(true)
+    }
+    prevMessageCount.current = count
+    supabase.from('job_thread_reads')
+      .upsert({ profile_id: userId, job_id: id, last_read_at: new Date().toISOString() }, { onConflict: 'profile_id,job_id' })
+      .then(() => {})
+  }, [userId, messages, id])
+
+  useEffect(() => {
+    if (!newMessageBanner) return
+    const t = setTimeout(() => setNewMessageBanner(false), 5000)
+    return () => clearTimeout(t)
+  }, [newMessageBanner])
+
   // One row per job per day — the DB enforces this (unique(job_id, entry_date)),
   // logging again today updates the same row rather than creating a second one.
   const { data: diaryEntries, refresh: refreshDiary } = useQuery<DiaryEntry>(
@@ -1061,6 +1089,18 @@ export default function JobDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#f9fafb' }}>
       <Stack.Screen options={{ title: job.job_number, headerTintColor: '#f97316' }} />
+      {newMessageBanner && (
+        <TouchableOpacity
+          style={styles.newMessageBanner}
+          activeOpacity={0.85}
+          onPress={() => {
+            setNewMessageBanner(false)
+            scrollRef.current?.scrollTo({ y: messagesY.current, animated: true })
+          }}
+        >
+          <Text style={styles.newMessageBannerText}>New message — tap to view</Text>
+        </TouchableOpacity>
+      )}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 260 }} keyboardShouldPersistTaps="handled">
 
@@ -1546,7 +1586,7 @@ export default function JobDetailScreen() {
         {/* Messages — the admin↔technician thread for this job. Distinct from
             Notes below: notes are the durable job record and print on the job
             sheet, messages are the conversation and deliberately don't. */}
-        <View style={styles.section}>
+        <View style={styles.section} onLayout={e => { messagesY.current = e.nativeEvent.layout.y }}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Messages</Text>
           </View>
@@ -2105,6 +2145,8 @@ const styles = StyleSheet.create({
   msgMetaMine: { fontSize: 11, color: '#ffedd5', marginTop: 3 },
   msgComposer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, marginTop: 10, borderTopWidth: 1, borderTopColor: '#f3f4f6', paddingTop: 10 },
   msgInput: { flex: 1, fontSize: 15, color: '#111827', backgroundColor: '#f9fafb', borderRadius: 10, borderWidth: 1, borderColor: '#e5e7eb', paddingHorizontal: 12, paddingVertical: 8, maxHeight: 100 },
+  newMessageBanner: { position: 'absolute', top: 8, left: 16, right: 16, zIndex: 20, backgroundColor: '#f97316', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, elevation: 6 },
+  newMessageBannerText: { color: '#fff', fontWeight: '600', fontSize: 14 },
   noteCard: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: '#f9fafb' },
   noteBody: { fontSize: 14, color: '#374151', lineHeight: 20 },
   noteMeta: { fontSize: 12, color: '#6b7280', marginTop: 4 },

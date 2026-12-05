@@ -14,9 +14,19 @@
 // payment-intent both 409 with a clear message if the company hasn't finished
 // Connect onboarding yet (Settings → Integrations → Get paid).
 
+import { Platform } from 'react-native'
 import { supabase } from '@/lib/supabase'
 
-export const TAP_TO_PAY_READY = true
+// Tap to Pay is Android-only for now (2026-12-06). Apple has only granted the
+// Tap to Pay on iPhone entitlement for Development distribution — the Ad Hoc
+// and App Store provisioning profiles don't carry
+// com.apple.developer.proximity-reader.payment.acceptance, so every iOS
+// payment attempt fails with "Operation not permitted". Every entry point,
+// screen and the launch splash check this one flag. Flip back once Apple
+// extends the entitlement to App Store distribution, AND register
+// ./plugins/withTapToPayEntitlement in app.json at the same time — not before:
+// requesting an entitlement the profile lacks fails code-signing.
+export const TAP_TO_PAY_ENABLED = Platform.OS !== 'ios'
 
 // Apple Tap to Pay review requirement 4.2: merchant education must be shown
 // once after Terms & Conditions acceptance, before first use. Entry points

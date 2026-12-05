@@ -7,10 +7,8 @@
     "scheme": "industryforms",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": false,
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "newArchEnabled": true,
+    "runtimeVersion": "1.1.0",
     "updates": {
       "url": "https://u.expo.dev/915226c0-d94f-4554-a829-a17fe93c5748",
       "requestHeaders": {
@@ -59,21 +57,16 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "./plugins/withThirdPartySqlitePod",
       [
         "@stripe/stripe-terminal-react-native",
         {
           "appDelegate": true,
           "tapToPayCheck": true,
-          "locationWhenInUsePermission": "IndustryForms uses your location to connect to Tap to Pay and card readers.",
+          "locationWhenInUsePermission": "IndustryForms uses your location to track travel for your vehicle logbook.",
           "bluetoothAlwaysUsagePermission": "IndustryForms uses Bluetooth to connect to supported card readers.",
           "bluetoothPeripheralPermission": "IndustryForms uses Bluetooth to connect to supported card readers.",
           "localNetworkUsagePermission": "IndustryForms uses the local network to connect to supported Stripe readers."
-        }
-      ],
-      [
-        "@journeyapps/react-native-quick-sqlite",
-        {
-          "enableSQLCipher": false
         }
       ],
       [
