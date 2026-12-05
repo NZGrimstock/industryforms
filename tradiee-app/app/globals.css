@@ -4,7 +4,7 @@
 @theme {
   /* Make `font-sans` (and the default body font) resolve to Figtree, with a
      friendly system fallback during the swap window. */
-  --font-sans: var(--font-figtree), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 :root {
