@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView, Linking } from 'react-native'
+import { SIGNUP_URL } from '../signup'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -77,6 +78,8 @@ export default function MoreScreen() {
   const accountItems: MenuItem[] = [
     { icon: 'user',    label: 'My Profile',     route: '/profile' },
     { icon: 'bell',    label: 'Notifications',  route: '/notifications' },
+    // Apple 5.1.1(v): account deletion must be reachable in-app. ponytail: links the web request form; build an in-app flow if review pushes back.
+    { icon: 'trash-2', label: 'Delete account', onPress: () => Linking.openURL(SIGNUP_URL.replace(/\/signup$/, '/account-deletion')) },
   ]
 
   function Row({ item }: { item: MenuItem }) {
