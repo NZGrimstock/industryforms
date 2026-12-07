@@ -187,7 +187,8 @@ export default function RootLayout() {
           {/* Codex build audit marker (2026-07-07): Stripe Terminal provider/init wiring. */}
           <StripeTerminalInitializer enabled={!!session && TAP_TO_PAY_ENABLED} />
           <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false }}>
+          {/* minimal: iOS otherwise labels the back button with the route group name "(tabs)" */}
+          <Stack screenOptions={{ headerShown: false, headerBackButtonDisplayMode: 'minimal' }}>
             <Stack.Screen name="login" />
             <Stack.Screen name="signup" />
             <Stack.Screen name="(tabs)" />
